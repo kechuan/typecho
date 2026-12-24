@@ -36,3 +36,6 @@ usr/themes/*
 node_modules/
 tools/tmp/
 tools/bin/
+
+# Local server agent runbook symlink
+/AGENTS.md
