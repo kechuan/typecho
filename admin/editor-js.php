@@ -180,6 +180,100 @@ $(document).ready(function () {
         isFullScreen = false;
     });
 
+
+    // 自定义「插入图片」弹窗：支持直接挑选 /mnt/filebroswer/blog-pictures 中的图片，也支持远程 URL
+    editor.hooks.set('insertImageDialog', function (callback) {
+        const fileStorageUrl = (function () {
+            const fallback = 'https://file.kechuan.dpdns.org';
+            const host = (window.location.hostname || '').toLowerCase();
+            if (
+                host &&
+                /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(host) &&
+                !/^\d+(?:\.\d+){3}$/.test(host) &&
+                !/(?:^|\.)altare\.global$/.test(host)
+            ) {
+                const base = host.replace(/^(?:blog|www)\./, '');
+                return (base.indexOf('file.') === 0 ? 'https://' : 'https://file.') + base;
+            }
+            return fallback;
+        })();
+        const bg = $('.wmd-prompt-background');
+        const dialog = $(
+            '<div class="wmd-prompt-dialog" style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1001;width:min(540px,92vw);max-height:85vh;display:flex;flex-direction:column;padding:18px 20px;box-sizing:border-box;">'
+            + '<div style="margin-bottom:8px;">'
+            + '<p style="margin:0 0 6px;"><b>插入图片</b></p>'
+            + '<p style="margin:0 0 4px;font-size:12px;opacity:.85;">可输入远程图片地址或 <code>/blog-pictures/文件名.png</code>，也可直接点击下方文件存储 <code>blog-pictures</code> 中的图片填入。</p>'
+            + '<p style="margin:0;font-size:12px;opacity:.75;">* 右侧「附件」上传的图片也会自动保存到 <code>/mnt/filebroswer/blog-pictures/</code>。</p>'
+            + '</div>'
+            + '<form style="margin:0 0 10px;">'
+            + '<input type="text" class="text w-100" value="/blog-pictures/" placeholder="https://... 或 /blog-pictures/xxx.png" style="width:100%;box-sizing:border-box;margin-bottom:10px;">'
+            + '<div style="display:flex;gap:8px;align-items:center;">'
+            + '<button type="submit" class="btn primary">确定</button>'
+            + '<button type="button" class="btn bp-cancel">取消</button>'
+            + '<a href="' + fileStorageUrl + '" target="_blank" rel="noopener noreferrer" style="margin-left:auto;font-size:12px;">打开文件存储 ↗</a>'
+            + '</div>'
+            + '</form>'
+            + '<div class="bp-list" style="overflow-y:auto;max-height:260px;border-top:1px solid rgba(128,128,128,.25);padding-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;">'
+            + '<div style="font-size:12px;opacity:.7;grid-column:1/-1;">正在加载 blog-pictures ...</div>'
+            + '</div>'
+            + '</div>'
+        ).appendTo(document.body);
+
+        const input = dialog.find('input[type="text"]');
+        const list = dialog.find('.bp-list');
+        let closed = false;
+
+        function close(val) {
+            if (closed) return;
+            closed = true;
+            $(document).off('keydown.bpimg');
+            dialog.remove();
+            bg.off('click.bpimg');
+            callback(val);
+        }
+
+        dialog.find('form').on('submit', function (e) {
+            e.preventDefault();
+            const val = $.trim(input.val());
+            close(val && val !== '/blog-pictures/' && val !== 'https://' ? val : null);
+        });
+        dialog.find('.bp-cancel').on('click', function () { close(null); });
+        bg.on('click.bpimg', function () { close(null); });
+        $(document).on('keydown.bpimg', function (e) {
+            if (e.key === 'Escape') close(null);
+        });
+
+        input.focus();
+        input[0].select();
+
+        $.getJSON('blog-pictures-api.php').done(function (res) {
+            list.empty();
+            if (!res || !res.ok || !res.items || !res.items.length) {
+                list.append('<div style="font-size:12px;opacity:.7;grid-column:1/-1;">blog-pictures 文件夹暂无图片</div>');
+                return;
+            }
+            res.items.forEach(function (item) {
+                const card = $('<div title="单击填入，双击直接插入" style="cursor:pointer;border:1px solid rgba(128,128,128,.3);border-radius:6px;padding:6px;display:flex;flex-direction:column;gap:4px;"></div>');
+                const img = $('<img loading="lazy" style="width:100%;height:76px;object-fit:cover;border-radius:4px;background:rgba(128,128,128,.1);">').attr('src', item.url).attr('alt', item.name);
+                const label = $('<div style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>').text(item.name);
+                card.append(img, label);
+                card.on('click', function () {
+                    input.val(item.url).focus();
+                    list.children().css('border-color', 'rgba(128,128,128,.3)');
+                    card.css('border-color', '#467b96');
+                });
+                card.on('dblclick', function () {
+                    close(item.url);
+                });
+                list.append(card);
+            });
+        }).fail(function () {
+            list.html('<div style="font-size:12px;opacity:.7;grid-column:1/-1;">加载列表失败，可手动输入 /blog-pictures/文件名.png</div>');
+        });
+
+        return true;
+    });
+
     editor.hooks.chain('commandExecuted', function () {
         textarea.trigger('input');
     });

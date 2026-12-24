@@ -3,6 +3,7 @@
 $fields = isset($post) ? $post->getFieldItems() : $page->getFieldItems();
 $defaultFields = isset($post) ? $post->getDefaultFieldItems() : $page->getDefaultFieldItems();
 ?>
+<p id="blog-pictures-editor-hint" class="description" style="margin:6px 0 10px;font-size:12px;line-height:1.6;opacity:.85;">* 文章配图：点击上方工具栏「插入图片」可直接挑选文件存储 <code>blog-pictures</code> 目录中的图片，或通过右侧「附件」直接上传（自动存至 <code>/mnt/filebroswer/blog-pictures/</code>）；正文手写或填写下方封面图 URL 时直接写 <code>/blog-pictures/文件名.png</code> 即可。</p>
 <details id="custom-field"
          class="typecho-post-option" <?php if (!empty($defaultFields) || !empty($fields)): ?>open<?php endif; ?>>
     <summary><?php _e('自定义字段'); ?></summary>
