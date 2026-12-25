@@ -32,7 +32,7 @@ show_status() {
   echo "=== Typecho DB siteUrl ==="
   sqlite3 "${DB_PATH}" "SELECT name, value FROM typecho_options WHERE name='siteUrl';"
   echo "=== config.inc.php ==="
-  grep -E "__TYPECHO_(SECURE|URL_PREFIX)__" "${CONFIG_INC}" || true
+  grep -E "_defaultSiteUrl|_allowedBaseDomains|__TYPECHO_(SECURE|URL_PREFIX|DYNAMIC_SITE_URL)__" "${CONFIG_INC}" || true
   echo "=== top-row.php (文件存储) ==="
   grep -nE "_fileStorageFallback|文件存储" "${TOP_ROW}" -B 1 | head -n 8 || true
   echo "=== editor-js.php (打开文件存储) ==="
@@ -71,19 +71,37 @@ cur.execute("UPDATE typecho_users SET url = ? WHERE uid = 1", (blog_url,))
 conn.commit()
 conn.close()
 
-# 2. config.inc.php (__TYPECHO_SECURE__ & __TYPECHO_URL_PREFIX__)
+# 2. config.inc.php (dynamic $_defaultSiteUrl + $_allowedBaseDomains, or legacy constants)
 with open(config_inc, "r", encoding="utf-8") as f:
     s = f.read()
-s = re.sub(
-    r"define\('__TYPECHO_SECURE__',\s*(true|false)\);",
-    f"define('__TYPECHO_SECURE__', {is_https});",
-    s,
-)
-s = re.sub(
-    r"define\('__TYPECHO_URL_PREFIX__',\s*'[^']*'\);",
-    f"define('__TYPECHO_URL_PREFIX__', '{blog_url}');",
-    s,
-)
+if "$_defaultSiteUrl" in s:
+    s = re.sub(
+        r"(\$_defaultSiteUrl\s*=\s*')[^']+(';)",
+        rf"\g<1>{blog_url}\g<2>",
+        s,
+        count=1,
+    )
+    bp_tmp = urlparse(blog_url)
+    if bp_tmp.scheme == "https" and bp_tmp.hostname and not re.search(r"(?:^|\.)altare\.global$", bp_tmp.hostname):
+        base_dom_tmp = re.sub(r"^(?:blog|www)\.", "", bp_tmp.hostname.lower())
+        m_arr = re.search(r"(\$_allowedBaseDomains\s*=\s*\[)([^\]]*)(\];)", s)
+        if m_arr:
+            existing = re.findall(r"'([^']+)'", m_arr.group(2))
+            if base_dom_tmp not in existing:
+                existing.append(base_dom_tmp)
+                arr_body = ", ".join(f"'{d}'" for d in existing)
+                s = s[:m_arr.start()] + f"{m_arr.group(1)}{arr_body}{m_arr.group(3)}" + s[m_arr.end():]
+else:
+    s = re.sub(
+        r"define\('__TYPECHO_SECURE__',\s*(true|false)\);",
+        f"define('__TYPECHO_SECURE__', {is_https});",
+        s,
+    )
+    s = re.sub(
+        r"define\('__TYPECHO_URL_PREFIX__',\s*'[^']*'\);",
+        f"define('__TYPECHO_URL_PREFIX__', '{blog_url}');",
+        s,
+    )
 with open(config_inc, "w", encoding="utf-8") as f:
     f.write(s)
 
