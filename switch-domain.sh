@@ -36,7 +36,7 @@ show_status() {
   echo "=== top-row.php (文件存储) ==="
   grep -nE "_fileStorageFallback|文件存储" "${TOP_ROW}" -B 1 | head -n 8 || true
   echo "=== editor-js.php (打开文件存储) ==="
-  grep -nE "const fallback =|打开文件存储" "${EDITOR_JS}" | head -n 5 || true
+  grep -nE "_fileStorageFallback|打开文件存储" "${EDITOR_JS}" | head -n 5 || true
   echo "=== nginx typecho-map.conf ==="
   cat "${NGINX_MAP}"
   echo "=== filebrowser externalUrl / port ==="
@@ -127,9 +127,9 @@ with open(top_row, "w", encoding="utf-8") as f:
 # 4. editor-js.php (fallback URL for dynamic 打开文件存储 link)
 with open(editor_js, "r", encoding="utf-8") as f:
     s = f.read()
-if "const fileStorageUrl =" in s:
+if "$_fileStorageFallback" in s:
     s_new = re.sub(
-        r"(const\s+fallback\s*=\s*')[^']+(';)",
+        r"(\$_fileStorageFallback\s*=\s*')[^']+(';)",
         rf"\g<1>{file_url}\g<2>",
         s,
         count=1,

@@ -1,5 +1,22 @@
 <?php if(!defined('__TYPECHO_ADMIN__')) exit; ?>
-<?php $content = !empty($post) ? $post : $page; ?>
+<?php
+$content = !empty($post) ? $post : $page;
+$_fileStorageFallback = 'https://file.kechuan.dpdns.org';
+$_fileStorageUrl = $_fileStorageFallback;
+$_siteHost = strtolower((string)(parse_url((string)$options->siteUrl, PHP_URL_HOST) ?? ''));
+if (
+    $_siteHost !== ''
+    && preg_match('/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/', $_siteHost)
+    && !preg_match('/^\d+(?:\.\d+){3}$/', $_siteHost)
+    && !preg_match('/(?:^|\.)altare\.global$/', $_siteHost)
+) {
+    $_baseHost = preg_replace('/^(?:blog|www)\./', '', $_siteHost);
+    $_fileStorageUrl = (strpos($_baseHost, 'file.') === 0)
+        ? ('https://' . $_baseHost)
+        : ('https://file.' . $_baseHost);
+}
+$_fileStorageHref = htmlspecialchars($_fileStorageUrl, ENT_QUOTES, 'UTF-8');
+?>
 <script>
 (function () {
     $('#text').on('change', function (e) {
@@ -183,20 +200,6 @@ $(document).ready(function () {
 
     // 自定义「插入图片」弹窗：支持直接挑选 /mnt/filebroswer/blog-pictures 中的图片，也支持远程 URL
     editor.hooks.set('insertImageDialog', function (callback) {
-        const fileStorageUrl = (function () {
-            const fallback = 'https://file.kechuan.dpdns.org';
-            const host = (window.location.hostname || '').toLowerCase();
-            if (
-                host &&
-                /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(host) &&
-                !/^\d+(?:\.\d+){3}$/.test(host) &&
-                !/(?:^|\.)altare\.global$/.test(host)
-            ) {
-                const base = host.replace(/^(?:blog|www)\./, '');
-                return (base.indexOf('file.') === 0 ? 'https://' : 'https://file.') + base;
-            }
-            return fallback;
-        })();
         const bg = $('.wmd-prompt-background');
         const dialog = $(
             '<div class="wmd-prompt-dialog" style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1001;width:min(540px,92vw);max-height:85vh;display:flex;flex-direction:column;padding:18px 20px;box-sizing:border-box;">'
@@ -210,7 +213,7 @@ $(document).ready(function () {
             + '<div style="display:flex;gap:8px;align-items:center;">'
             + '<button type="submit" class="btn primary">确定</button>'
             + '<button type="button" class="btn bp-cancel">取消</button>'
-            + '<a href="' + fileStorageUrl + '" target="_blank" rel="noopener noreferrer" style="margin-left:auto;font-size:12px;">打开文件存储 ↗</a>'
+            + '<a href="<?php echo $_fileStorageHref; ?>" target="_blank" rel="noopener noreferrer" style="margin-left:auto;font-size:12px;">打开文件存储 ↗</a>'
             + '</div>'
             + '</form>'
             + '<div class="bp-list" style="overflow-y:auto;max-height:260px;border-top:1px solid rgba(128,128,128,.25);padding-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;">'
